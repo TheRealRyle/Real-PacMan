@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Shows what will be saved before the player decides to finish a walk early.
 struct EndWalkPrompt: View {
     let session: GameSession
     let keepPlaying: () -> Void

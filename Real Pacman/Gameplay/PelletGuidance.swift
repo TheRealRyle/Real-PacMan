@@ -8,6 +8,7 @@ struct PelletIndicator: Equatable {
     let distanceMeters: Int
 }
 
+/// Finds the next pellet and positions its arrow when it is outside the visible map.
 enum PelletGuidance {
     static func nearest(in route: GameRoute, collected: Set<UUID>, player: RouteCoordinate) -> Pellet? {
         route.pellets.filter { !collected.contains($0.id) }.min {
@@ -22,6 +23,7 @@ enum PelletGuidance {
         let dx = target.x - center.x, dy = target.y - center.y
         let horizontal = dx == 0 ? CGFloat.infinity : visibleRect.width / 2 / abs(dx)
         let vertical = dy == 0 ? CGFloat.infinity : visibleRect.height / 2 / abs(dy)
+        // Follow the direction to the pellet until we hit the first edge of the visible rectangle.
         let fraction = min(horizontal, vertical)
         return CGPoint(x: center.x + dx * fraction, y: center.y + dy * fraction)
     }

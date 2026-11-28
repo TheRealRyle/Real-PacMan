@@ -1,6 +1,7 @@
 import SwiftUI
 import CoreLocation
 
+/// Combines the map, camera buttons and edge arrows used during a walk or demo.
 struct GameplayMapView: View {
     let route: GameRoute
     let collected: Set<UUID>

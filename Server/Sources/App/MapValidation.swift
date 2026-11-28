@@ -34,6 +34,7 @@ func validatePublishedMap(_ route: RoutePayload) throws {
     try require(!network.supportedModes.isEmpty && Set(network.supportedModes).count == network.supportedModes.count
         && Set(network.supportedModes).isSubset(of: modes), "Choose valid supported game modes.")
     try require(network.estimatedMinutes > 0, "Estimated duration must be positive.")
+    // Check for duplicate junction IDs above before turning the list into a lookup table.
     let nodes = Dictionary(uniqueKeysWithValues: network.junctions.map { ($0.id, $0.coordinate) })
     try require(nodes[network.startJunctionID] != nil, "The starting junction is missing.")
     try require(network.junctions.allSatisfy { $0.coordinate.isValid && network.contains($0.coordinate) }, "A junction is outside the boundary.")
@@ -47,11 +48,13 @@ func validatePublishedMap(_ route: RoutePayload) throws {
             && zip(path.coordinates, path.coordinates.dropFirst()).contains { $0.distance(to: $1) > 0 }, "Path endpoints must match their junctions.")
         adjacent[path.from, default: []].insert(path.to); adjacent[path.to, default: []].insert(path.from)
     }
+    // Walk the graph from the start. Isolated paths would leave part of the level unreachable.
     var seen: Set<String> = [network.startJunctionID], queue = [network.startJunctionID]
     while let node = queue.popLast() {
         for next in adjacent[node, default: []] where seen.insert(next).inserted { queue.append(next) }
     }
     try require(seen.count == network.junctions.count, "Every path must be reachable from the start.")
+    // Validate placements on the server too; a hand-edited JSON file can bypass the builder's checks.
     for pellet in route.pellets {
         try require(network.contains(pellet.coordinate), "A pellet is outside the playable boundary.")
         let onPath = network.paths.contains { path in

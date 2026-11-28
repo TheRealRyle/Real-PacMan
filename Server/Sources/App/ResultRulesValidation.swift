@@ -4,6 +4,7 @@ func validateRules(_ result: ResultPayload, route: RoutePayload, finish: Double,
     let mode = result.mode ?? "explore"
     let timed = mode == "timed" || mode == "timedGhosts"
     let chasing = mode == "ghosts" || mode == "timedGhosts"
+    // Explore results from older app versions can still be uploaded without timer or ghost metadata.
     guard let rules = result.rules else {
         guard mode == "explore" else { throw invalid("This mode requires rules metadata") }
         return // Existing Explore uploads and stored canonical retry strings remain compatible.
@@ -50,6 +51,7 @@ func validateRules(_ result: ResultPayload, route: RoutePayload, finish: Double,
         }
     }
     guard let outcome = rules.outcome else { throw invalid("Finished session requires an outcome") }
+    // The reported ending must agree with the timer, collected pellets and remaining lives.
     switch outcome {
     case "completed":
         guard allCollected, rules.livesRemaining > 0,

@@ -8,9 +8,11 @@ struct PlayerHeading {
 
     mutating func update(coordinate: RouteCoordinate, course: Double = -1, speed: Double = -1) {
         guard coordinate.isValid else { return }
+        // Use the GPS course while moving; at low speed it can swing around without a real turn.
         if course.isFinite, (0..<360).contains(course), speed.isFinite, speed >= 0.5 {
             degrees = course
             anchor = coordinate
+        // Without a reliable course, wait for enough movement to calculate a useful bearing.
         } else if let anchor, anchor.location.distance(from: coordinate.location) >= 3 {
             let a = anchor.latitude * .pi / 180
             let b = coordinate.latitude * .pi / 180

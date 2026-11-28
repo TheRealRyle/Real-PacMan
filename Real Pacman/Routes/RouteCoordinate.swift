@@ -1,5 +1,6 @@
 import CoreLocation
 
+/// A Codable GPS position that can be saved in map JSON and converted to CoreLocation when needed.
 struct RouteCoordinate: Codable, Equatable, Hashable {
     let latitude: Double
     let longitude: Double

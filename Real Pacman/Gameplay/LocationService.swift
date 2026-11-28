@@ -1,6 +1,7 @@
 import CoreLocation
 import Observation
 
+/// Handles GPS permission and updates; GameStore decides which positions can affect a walk.
 @MainActor @Observable
 final class LocationService: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
@@ -35,6 +36,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         if wantsUpdates { start() }
     }
 
+    // Remember whether gameplay still wants GPS when a delayed permission response comes back.
     var wantsUpdates = false {
         didSet { if wantsUpdates { start() } else { stop() } }
     }

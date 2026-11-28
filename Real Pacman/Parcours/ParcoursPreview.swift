@@ -17,6 +17,7 @@ struct ParcoursPreview: View {
             let maxLat = points.map(\.latitude).max() ?? first.latitude
             let minLon = points.map(\.longitude).min() ?? first.longitude
             let maxLon = points.map(\.longitude).max() ?? first.longitude
+            // Longitude lines get closer together toward the poles; account for that when fitting the drawing.
             let aspect = cos(first.latitude * .pi / 180)
             let width = max((maxLon - minLon) * aspect, 0.00001)
             let height = max(maxLat - minLat, 0.00001)

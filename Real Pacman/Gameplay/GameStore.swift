@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import CoreLocation
 
+/// Owns the current walk and saved results, so every screen sees the same progress.
 @MainActor @Observable
 final class GameStore {
     let account: PlayerAccount
@@ -43,6 +44,7 @@ final class GameStore {
         } catch { message = "Could not save progress: \(error.localizedDescription)" }
     }
 
+    // Keep a copy of the chosen route in the session. Later map updates must not change an ongoing walk.
     func start(_ route: GameRoute, mode: ParcoursMode = .explore) {
         guard archive.activeSession == nil, canSave else { return }
         do { try route.validate() }
@@ -68,6 +70,7 @@ final class GameStore {
     func resume() { isPlaying = true; previousLocation = nil }
     func pause() { isPlaying = false; previousLocation = nil; lastAcceptedCoordinate = nil; save() }
 
+    // GPS can report old or inaccurate positions. Check each fix before awarding points or distance.
     func collect(at location: CLLocation) {
         guard isPlaying, var session = archive.activeSession,
               location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 20,
@@ -81,6 +84,7 @@ final class GameStore {
         } else { previousLocation = location }
         lastAcceptedAt = Date()
         lastAcceptedCoordinate = RouteCoordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
+        // A set of collected IDs makes repeat GPS updates harmless: each pellet counts once.
         for pellet in session.route.pellets where !session.collectedPelletIDs.contains(pellet.id) {
             if location.distance(from: pellet.coordinate.location) <= GameplayRules.collectionRadiusMeters {
                 session.collectedPelletIDs.insert(pellet.id)
@@ -105,6 +109,7 @@ final class GameStore {
         else if Int(previous) != Int(session.rules?.activeElapsed ?? 0) { save() }
     }
 
+    // Move the session into history before stopping play, so finishing twice cannot save it twice.
     func finish() {
         guard var session = archive.activeSession else { return }
         let alreadyUnlocked = Set(achievements.filter(\.isUnlocked).map(\.achievement))
@@ -145,6 +150,7 @@ final class GameStore {
         } catch { message = "Routes unavailable. Saved routes remain playable. \(error.localizedDescription)" }
     }
 
+    // Upload only results owned by the signed-in player on this server. Guests must claim walks first.
     func sync(server: String) async {
         guard !isSyncing, pendingResults > 0 else { return }
         guard let login = account.credentials(for: server) else { return }

@@ -1,5 +1,6 @@
 import Foundation
 
+/// Builds API URLs in one place, including servers hosted under a path such as /pacman.
 enum ServerEndpoint {
     static func url(_ base: String, path: String) throws -> URL {
         guard let url = URL(string: base.trimmingCharacters(in: .whitespacesAndNewlines)),

@@ -170,6 +170,7 @@ struct RouteLibraryView: View {
         withAnimation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0)) { selectedID = ids[index] }
     }
 
+    // Match both ID and version: progress on an older layout should not fill a newer map's progress bar.
     private func bestProgress(_ route: GameRoute) -> Double {
         guard !route.pellets.isEmpty else { return 0 }
         let sessions = game.archive.results + [game.archive.activeSession].compactMap { $0 }

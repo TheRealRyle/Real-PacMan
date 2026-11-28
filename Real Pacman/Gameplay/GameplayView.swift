@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Connects the saved walk to GPS, the gameplay clock and the on-screen controls.
 struct GameplayView: View {
     var startingRoute: GameRoute? = nil
     var startingMode: ParcoursMode = .explore

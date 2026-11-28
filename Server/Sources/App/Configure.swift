@@ -6,6 +6,7 @@ public func configure(_ app: Application, configureDatabase: Bool = true) async 
     app.http.server.configuration.hostname = Environment.get("HOST") ?? "127.0.0.1"
     app.http.server.configuration.port = Environment.get("PORT").flatMap(Int.init) ?? 8080
     app.routes.defaultMaxBodySize = "4mb"
+    // Tests supply their own database. The production server always configures PostgreSQL here.
     if configureDatabase {
         if app.environment == .production, Environment.get("DATABASE_URL") == nil {
             throw Abort(.internalServerError, reason: "DATABASE_URL is required in production")
@@ -27,6 +28,7 @@ public func configure(_ app: Application, configureDatabase: Bool = true) async 
         }
         app.databases.use(try .postgres(url: databaseURL), as: .psql)
     }
+    // Keep migrations in order so existing installations can upgrade without losing earlier route versions.
     app.migrations.add(CreateGameSchema())
     app.migrations.add(SeedVerney())
     app.migrations.add(SeedStageTwoVerney())

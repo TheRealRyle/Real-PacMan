@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import MapLibre
 
+/// Tracks a map download while MapLibre manages the saved tiles and persistent download packs.
 @MainActor @Observable
 final class OfflineMapStore {
     private(set) var status = "Checking offline download…"
@@ -39,6 +40,7 @@ final class OfflineMapStore {
         } catch { status = "Offline map storage is unavailable. Try again." }
     }
 
+    // MapLibre loads saved packs asynchronously. An empty result before startup finishes is not reliable.
     private func waitForPacks() async throws {
         // packs is nil during asynchronous SDK startup. Do not create a duplicate pack.
         for _ in 0..<100 {
@@ -86,6 +88,7 @@ final class OfflineMapStore {
         guard !Task.isCancelled else {
             pack.suspend(); status = "Download paused. Tap to resume."; return
         }
+        // Resume the existing pack so a paused download keeps the resources already fetched.
         pack.resume()
         // Poll only while this view's download task remains alive. MapLibre owns persistent packs.
         let deadline = Date().addingTimeInterval(300)

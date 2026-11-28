@@ -12,6 +12,7 @@ struct GameplayClock: ViewModifier {
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
                 let now = clock.now
+                // Measure actual elapsed time; task scheduling is not precise enough to assume 200 ms.
                 let parts = previous.duration(to: now).components
                 previous = now
                 tick(Double(parts.seconds) + Double(parts.attoseconds) / 1e18)

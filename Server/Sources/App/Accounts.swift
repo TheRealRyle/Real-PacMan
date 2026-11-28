@@ -23,12 +23,14 @@ final class PlayerToken: Model, @unchecked Sendable {
         digest = tokenDigest(raw); $player.id = playerID; self.expiresAt = expiresAt
     }
 }
+// Store a token's fingerprint, so a database read does not reveal a usable login token.
 func tokenDigest(_ token: String) -> String {
     SHA256.hash(data: Data(token.utf8)).map { String(format: "%02x", $0) }.joined()
 }
 struct PlayerInfo: Content { let id: UUID; let username: String }
 struct LoginReceipt: Content { let player: PlayerInfo; let token: String; let expiresAt: Double }
 struct Credentials: Content { let username: String; let password: String }
+/// Resolves a bearer token to a player only while that token is still valid.
 struct PlayerAuthenticator: AsyncBearerAuthenticator {
     func authenticate(bearer: BearerAuthorization, for request: Request) async throws {
         guard bearer.token.utf8.count <= 128,
@@ -38,6 +40,7 @@ struct PlayerAuthenticator: AsyncBearerAuthenticator {
         request.auth.login(player)
     }
 }
+// Each server process tracks recent login attempts without sharing mutable state between requests.
 actor LoginThrottle {
     private var attempts: [String: [Date]] = [:]
     func check(_ key: String) throws {
@@ -88,6 +91,7 @@ func accountRoutes(_ app: Application) {
         guard valid, let player else { throw Abort(.unauthorized, reason: "Incorrect username or password.") }
         return try await issue(player, req)
     }
+    // Routes below this point require a valid player session. Registration and login remain public.
     let secure = app.grouped(PlayerAuthenticator()).grouped(Player.guardMiddleware())
     secure.get("api", "v1", "auth", "me") { req async throws -> PlayerInfo in
         let player = try req.auth.require(Player.self)
