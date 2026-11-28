@@ -13,6 +13,7 @@ struct OfflineMapBounds {
     init?(route: GameRoute) {
         let points = route.mapCoordinates
         guard !points.isEmpty, points.allSatisfy(\.isValid) else { return nil }
+        // Add a little room around the route, while staying within the map projection's latitude limits.
         south = max(-85, points.map(\.latitude).min()! - 0.003)
         north = min(85, points.map(\.latitude).max()! + 0.003)
         west = max(-180, points.map(\.longitude).min()! - 0.003)
@@ -21,6 +22,7 @@ struct OfflineMapBounds {
               estimatedTileCount <= Self.tileLimit else { return nil }
     }
 
+    // Count the tiles at every downloaded zoom level before committing to a potentially large download.
     var estimatedTileCount: Int {
         (Self.minimumZoom...Self.maximumZoom).reduce(0) { count, zoom in
             let side = pow(2, Double(zoom))

@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 
+/// A connection between two junctions. Its coordinates preserve the real bends along the way.
 struct ParcoursPath: Codable, Identifiable, Equatable {
     let id: String
     let from: String

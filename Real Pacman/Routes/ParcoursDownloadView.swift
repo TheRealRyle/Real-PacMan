@@ -4,6 +4,7 @@ import SwiftUI
 struct ParcoursDownloadView: View {
     let route: GameRoute
     @State private var offline = OfflineMapStore()
+    // Changing this flag starts or cancels the view-owned download task.
     @State private var downloadRequested = false
     @Environment(\.scenePhase) private var scenePhase
 

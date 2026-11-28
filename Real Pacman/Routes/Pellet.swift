@@ -11,6 +11,7 @@ struct Pellet: Codable, Identifiable, Equatable {
         self.value = value
     }
 
+    // Older map files omitted point values; those pellets are still worth the original ten points.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)

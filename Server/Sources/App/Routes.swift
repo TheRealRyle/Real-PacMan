@@ -8,6 +8,7 @@ func routes(_ app: Application) throws {
     }
     app.get("api", "v1", "routes") { req async throws -> [RoutePayload] in
         let versions = try await RouteVersion.query(on: req.db).sort(\.$version, .descending).all()
+        // Players see one entry per map; older versions stay in the database for saved walks and results.
         var latest: [UUID: RoutePayload] = [:]
         for version in versions where latest[version.routeID] == nil {
             latest[version.routeID] = try version.route()
@@ -29,6 +30,7 @@ func routes(_ app: Application) throws {
             .filter(\.$routeID == result.route.id).filter(\.$version == result.route.version).first() else {
             throw Abort(.unprocessableEntity, reason: "Unknown parcours version")
         }
+        // The database copy is authoritative. Never calculate a score from a map supplied by the client.
         let canonical = try version.route()
         let score = try validate(result, against: canonical)
         let versionID = try version.requireID()

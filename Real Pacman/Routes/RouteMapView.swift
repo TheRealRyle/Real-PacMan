@@ -2,6 +2,7 @@ import SwiftUI
 import MapLibre
 import UIKit
 
+/// Bridges SwiftUI game state to MapLibre's map, annotations and camera callbacks.
 struct RouteMapView: UIViewRepresentable {
     let route: GameRoute
     let collected: Set<UUID>
@@ -35,6 +36,7 @@ struct RouteMapView: UIViewRepresentable {
         return map
     }
 
+    // SwiftUI calls this often; the coordinator remembers what is already on the native map.
     func updateUIView(_ map: MLNMapView, context: Context) {
         context.coordinator.onMapAvailabilityChange = onMapAvailabilityChange
         context.coordinator.onIndicatorChange = onIndicatorChange

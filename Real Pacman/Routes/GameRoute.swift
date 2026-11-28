@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 
+/// The map format shared with the server: geometry, pellets, style and optional game-mode details.
 struct GameRoute: Codable, Identifiable, Equatable {
     let id: UUID
     let name: String
@@ -22,6 +23,7 @@ struct GameRoute: Codable, Identifiable, Equatable {
         }
     }
 
+    // Reject unusable maps before they reach gameplay, where missing paths or duplicate IDs would be harder to diagnose.
     func validate() throws {
         guard !name.isEmpty, version > 0, coordinates.count >= 2,
               !pellets.isEmpty, pellets.count <= 10_000,

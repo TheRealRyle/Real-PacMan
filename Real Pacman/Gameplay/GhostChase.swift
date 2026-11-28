@@ -47,6 +47,7 @@ enum GhostChase {
         guard let graph = route.parcours, let target = target(on: graph.paths, player: player),
               let targetPath = graph.paths.first(where: { $0.id == target.pathID }) else { return }
         // Dijkstra from the target supplies the next legal edge for every chasing ghost.
+        // Start at the player and work outward. All ghosts can then share the same distance map.
         var distances: [String: Double] = [targetPath.from: target.offset, targetPath.to: targetPath.lengthMeters - target.offset]
         var unsettled = Set(graph.junctions.map(\.id))
         while let node = unsettled.min(by: { distances[$0, default: .infinity] < distances[$1, default: .infinity] }),
@@ -60,7 +61,9 @@ enum GhostChase {
         }
         let paths = Dictionary(uniqueKeysWithValues: graph.paths.map { ($0.id, $0) })
         for index in ghosts.indices {
+            // Spend this tick's travel distance across as many path segments as needed.
             var budget = max(0, seconds) * speedMetersPerSecond
+            // Limit junction crossings so malformed geometry cannot keep this loop running forever.
             var crossings = 0
             while budget > 0, crossings < graph.paths.count + 1,
                   let path = paths[ghosts[index].pathID] {
@@ -147,6 +150,7 @@ enum GhostChase {
         return nearest
     }
 
+    // Walk along the polyline until we reach the requested distance, preserving bends in the path.
     static func point(on coordinates: [RouteCoordinate], distance: Double) -> RouteCoordinate {
         guard let first = coordinates.first else { return RouteCoordinate(latitude: 0, longitude: 0) }
         var left = max(0, distance)

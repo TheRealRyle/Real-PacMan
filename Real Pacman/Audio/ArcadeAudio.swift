@@ -61,6 +61,7 @@ final class ArcadeAudio: NSObject {
     private func load() {
         guard !loaded else { return }
         do {
+            // Ambient audio lets the game coexist with music the player is already listening to.
             try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
             music = try player(named: "menu_loop")
             music?.numberOfLoops = -1
@@ -81,6 +82,7 @@ final class ArcadeAudio: NSObject {
         return player
     }
 
+    // Menu music follows app visibility and interruptions, and stays quiet during gameplay.
     private func updateMusic() {
         guard active, !interrupted else { music?.pause(); return }
         do {

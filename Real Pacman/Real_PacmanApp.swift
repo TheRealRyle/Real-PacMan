@@ -15,6 +15,7 @@ struct Real_PacmanApp: App {
     @State private var game = GameStore()
 
     init() {
+        // Identify tile requests to the provider and limit parallel connections from the map SDK.
         let configuration = URLSessionConfiguration.default
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
         configuration.httpAdditionalHeaders = ["User-Agent": "RealPacman/\(version) (iOS; coconut-factory.Real-Pacman)"]

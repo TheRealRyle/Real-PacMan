@@ -7,6 +7,7 @@ enum AchievementTracker {
     static let doubleFeatureSeconds: TimeInterval = 90 * 60
 
     static func progress(results: [GameSession]) -> [AchievementProgress] {
+        // Read history in finish order and count each session once, including older saved walks.
         var seen = Set<UUID>()
         let saved = results.filter { result in
             guard let finish = result.finishedAt else { return false }
@@ -27,6 +28,7 @@ enum AchievementTracker {
         counts[.encore] = clears.count
         if clears.count >= 3 { dates[.encore] = clears[2].finishedAt }
 
+        // Only count pellet IDs that actually belong to the saved route.
         var pellets = 0
         for result in saved {
             pellets += Set(result.route.pellets.map(\.id)).intersection(result.collectedPelletIDs).count

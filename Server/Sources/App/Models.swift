@@ -1,6 +1,7 @@
 import Fluent
 import Vapor
 
+/// Stores a complete published map snapshot; results keep pointing to the version they were played on.
 final class RouteVersion: Model, @unchecked Sendable {
     static let schema = "route_versions"
     @ID(key: .id) var id: UUID?
@@ -16,6 +17,7 @@ final class RouteVersion: Model, @unchecked Sendable {
     func route() throws -> RoutePayload { try JSONDecoder().decode(RoutePayload.self, from: Data(payload.utf8)) }
 }
 
+/// Uses the client's session UUID as its ID so retrying an upload cannot create a second result.
 final class StoredResult: Model, @unchecked Sendable {
     static let schema = "results"
     @ID(custom: "id", generatedBy: .user) var id: UUID?

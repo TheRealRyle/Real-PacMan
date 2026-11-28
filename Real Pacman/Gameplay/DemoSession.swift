@@ -56,6 +56,7 @@ final class DemoSession {
 
     func pause() { isPlaying = false }
 
+    // Rebuild the mode rules as well as the player position, so timers and ghosts start fresh too.
     func restart() {
         playerBearing = 90
         player = route.parcours?.start ?? route.coordinates.first ?? route.pellets.first?.coordinate
@@ -74,6 +75,7 @@ final class DemoSession {
         if rules.outcome != nil { isPlaying = false }
     }
 
+    // Practice uses the same collection radius as a real walk, but saves no results.
     private func collectNearbyPellets() {
         for pellet in route.pellets where !collectedPelletIDs.contains(pellet.id) {
             if player.location.distance(from: pellet.coordinate.location) <= GameplayRules.collectionRadiusMeters {

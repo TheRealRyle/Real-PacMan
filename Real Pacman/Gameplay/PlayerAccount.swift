@@ -16,6 +16,7 @@ struct SavedPlayerLogin: Codable {
     let login: PlayerLogin
 }
 
+/// Keeps the signed-in session in Keychain and ties it to the server that issued it.
 @MainActor @Observable
 final class PlayerAccount {
     private(set) var saved: SavedPlayerLogin?
@@ -44,6 +45,7 @@ final class PlayerAccount {
          kSecAttrService as String: keychainKey,
          kSecAttrAccount as String: "current-player"]
     }
+    // Never reuse one server's bearer token when the player switches to a different server.
     func credentials(for server: String) -> PlayerLogin? {
         guard let saved, saved.server == Self.normalized(server), saved.login.expiresAt > Date() else { return nil }
         return saved.login
@@ -99,6 +101,7 @@ final class PlayerAccount {
             return true
         } catch { message = error.localizedDescription; return false }
     }
+    // Clear the local session first, so signing out still works when the network is unavailable.
     func signOut() async {
         guard !isBusy else { return }
         isBusy = true

@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 
+/// Tracks the timer, lives and ghosts for one walk or demo. Pauses are handled by the caller.
 struct ModeProgress: Codable, Equatable {
     enum Outcome: String, Codable {
         case completed, timedOut, caught, stopped
@@ -16,6 +17,7 @@ struct ModeProgress: Codable, Equatable {
     var activeElapsed: Double = 0
     var timeLimitSeconds: Double?
     var livesRemaining = 3
+    // Give the player a head start, then a short recovery window after each hit.
     var collisionCooldownUntil: Double = 10
     var ghosts: [GhostState] = []
     var outcome: Outcome?
@@ -30,6 +32,7 @@ struct ModeProgress: Codable, Equatable {
     mutating func advance(by seconds: Double, route: GameRoute, player: RouteCoordinate?) {
         guard outcome == nil, seconds.isFinite, seconds > 0, seconds <= 60 else { return }
         let before = activeElapsed
+        // Stop exactly at the time limit, even when a clock tick arrives a little late.
         let elapsed = min(seconds, max(0, (timeLimitSeconds ?? .infinity) - before))
         if let player, !ghosts.isEmpty {
             // Substeps keep movement on paths and prevent a delayed tick skipping collisions.

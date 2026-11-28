@@ -65,6 +65,7 @@ struct ResultPayload: Content, Sendable {
     let syncedAt: Double?
     var rules: ResultRules? = nil
 
+    // Put equivalent results into a consistent form before comparing a repeated upload.
     func canonicalJSON() throws -> String {
         let normalized = ResultPayload(id: id, route: route, startedAt: startedAt, finishedAt: finishedAt,
             collectedPelletIDs: collectedPelletIDs.sorted { $0.uuidString < $1.uuidString },

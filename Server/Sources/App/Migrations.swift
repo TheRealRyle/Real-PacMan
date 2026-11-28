@@ -33,6 +33,7 @@ struct SeedStageTwoVerney: AsyncMigration {
     func revert(on database: any Database) async throws {}
 }
 
+// Re-running a seed may find the same version already saved. Check it matches instead of overwriting history.
 private func seedVerney(resource: String, on database: any Database) async throws {
     guard let url = Bundle.module.url(forResource: resource, withExtension: "json") else {
         throw Abort(.internalServerError, reason: "Bundled parcours missing")

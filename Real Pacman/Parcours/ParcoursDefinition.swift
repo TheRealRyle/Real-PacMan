@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 
+/// Describes the playable area and the junctions and paths that make up its walking network.
 struct ParcoursDefinition: Codable, Equatable {
     let description: String
     /// Open polygon ring (the final coordinate need not repeat the first).
@@ -63,12 +64,14 @@ struct ParcoursDefinition: Codable, Equatable {
             adjacent[path.from, default: []].insert(path.to)
             adjacent[path.to, default: []].insert(path.from)
         }
+        // Starting from the entrance, visit every reachable junction to catch disconnected parts of the map.
         var visited: Set<String> = [startJunctionID]
         var queue = [startJunctionID]
         while let node = queue.popLast() {
             for next in adjacent[node, default: []] where visited.insert(next).inserted { queue.append(next) }
         }
         try require(visited.count == junctions.count, "Every path must be reachable from the start.")
+        // Every pellet must be inside the area and close enough to a path for the player to reach it.
         for pellet in pellets {
             try require(contains(pellet.coordinate), "A pellet is outside the boundary.")
             let onPath = paths.contains { path in
