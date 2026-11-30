@@ -110,7 +110,7 @@ struct GameplayMapView: View {
             cameraRequest = RouteMapCameraRequest(target: .savedZoom)
         }
         .task(id: mapGeneration) {
-            // Keep the fully bundled layout usable if the basemap cannot finish loading.
+            // The layout came from the server or an explicit offline download.
             do { try await Task.sleep(for: .seconds(15)) }
             catch { return }
             if !streetMapLoaded { showsSavedMap = true }

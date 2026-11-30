@@ -81,7 +81,7 @@ def main(boundary_file, map_file):
                "fieldVerified":False,"sourceURL":"https://www.openstreetmap.org/way/37562187",
                "sourceDate":"2026-11-10"
            }}
-    out=Path(__file__).resolve().parents[1]/"Real Pacman/ParcoursData/verney-draft.json"
+    out=Path(__file__).resolve().parents[1]/"Server/Sources/App/Resources/verney-draft.json"
     out.write_text(json.dumps(route,indent=2,ensure_ascii=False)+"\n")
     print(f"Verney draft: {len(component)} nodes, {len(paths)} segments, {len(pellets)} proposed pellets, {length:.0f} m of paths")
 if __name__=="__main__": main(*sys.argv[1:])

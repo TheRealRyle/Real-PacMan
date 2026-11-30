@@ -266,6 +266,12 @@ struct RouteMapView: UIViewRepresentable {
                 demoPlayerView = view
                 return view
             }
+            if annotation is MLNPointAnnotation,
+               (annotation as AnyObject) !== startAnnotation,
+               !ghostAnnotations.values.contains(where: { ($0 as AnyObject) === (annotation as AnyObject) }) {
+                return mapView.dequeueReusableAnnotationView(withIdentifier: "pulsing-pellet") as? PelletAnnotationView
+                    ?? PelletAnnotationView(reuseIdentifier: "pulsing-pellet")
+            }
             return nil
         }
 
@@ -336,7 +342,10 @@ struct RouteMapView: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, imageFor annotation: MLNAnnotation) -> MLNAnnotationImage? {
             guard annotation is MLNPointAnnotation else { return nil }
-            // The player uses a rotating view; pellets and ghosts use cached images.
+            // Players and pellets use views; ghosts and the start flag use cached images.
+            if (annotation as AnyObject) !== startAnnotation,
+               (annotation as AnyObject) !== simulatedPlayerAnnotation,
+               !ghostAnnotations.values.contains(where: { ($0 as AnyObject) === (annotation as AnyObject) }) { return nil }
             if (annotation as AnyObject) === simulatedPlayerAnnotation { return nil }
             if let ghostID = ghostAnnotations.first(where: { ($0.value as AnyObject) === (annotation as AnyObject) })?.key {
                 let identifier = "chasing-ghost-\(ghostID)"

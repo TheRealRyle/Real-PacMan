@@ -4,11 +4,11 @@ The existing project was a menu/settings prototype with MapLibre 6.31 already ad
 
 ## Run
 
-Open Real Pacman.xcodeproj. The deployment target remains iOS 26.5. In Settings enter an HTTPS server base URL without a query or fragment. Debug simulator builds offer a local development server button for `http://127.0.0.1:8080`. Existing connection preferences are retained; select the development server explicitly before refreshing or syncing. Only loopback HTTP is accepted in Debug; Release requires HTTPS. Start the backend using `Server/README.md`, then refresh parcours. Choose Play → Refresh parcours. Parc du Verney is available immediately as a bundled map draft. Download a route's offline map while connected, then start walking. Routes and progress live in Application Support/RealPacman/progress.json. MapLibre owns a separate persistent map database.
+Open Real Pacman.xcodeproj. The deployment target remains iOS 26.5. In Settings enter an HTTPS server base URL without a query or fragment. Debug simulator builds offer a local development server button for `http://127.0.0.1:8080`. Existing connection preferences are retained; select the development server explicitly before refreshing or syncing. Only loopback HTTP is accepted in Debug; Release requires HTTPS. Start the backend using `Server/README.md`, then refresh parcours. Choose Play → Refresh parcours. Map names are visible immediately, but playable layouts come from the server. Download a route's offline map while connected, then start walking. Only explicitly downloaded routes, catalogue names and progress live in Application Support/RealPacman/progress.json. Online layouts remain in memory and require a fresh server response when opening a map. MapLibre owns a separate persistent map database.
 
 GPS must be fresh (within 10 seconds), horizontal accuracy must be 20 m or better, and pellets are collected within 8 m. Each pellet counts once per session. Jumps over 12 m/s are rejected. Gameplay pauses when leaving the gameplay screen or foreground; resume explicitly. These are basic collection filters, not server-side anti-cheat. Distance is an estimate from accepted fixes. Partial walks can be finished and appear in history.
 
-Offline gameplay does not require networking once a route is saved. Detailed basemap rendering additionally requires completing its map download. Map downloads cover route/pellet bounds with padding, zooms 12–17; oversized areas are rejected. Downloads pause when the detail view closes, and can resume. A five minute timeout permits connection recovery. MapLibre's default attribution control remains visible. The server must provide an OSM-derived style and properly attributed tiles with permission for offline downloads; do not use the public OSM raster tile service for bulk downloads.
+Offline gameplay requires an explicit, completed download of the route and its street-map pack. Merely fetching or previewing a route does not enable offline play. Map downloads cover route/pellet bounds with padding, zooms 12–17; oversized areas are rejected. Downloads pause when the detail view closes, and can resume. A five minute timeout permits connection recovery. MapLibre's default attribution control remains visible. The server must provide an OSM-derived style and properly attributed tiles with permission for offline downloads; do not use the public OSM raster tile service for bulk downloads.
 
 ## Vapor/PostgreSQL contract
 
@@ -50,7 +50,7 @@ Client score is derived by summing the collected pellets' versioned values (10 p
 
 The Idempotency-Key header equals the session id. PostgreSQL must enforce uniqueness on that id. Persist within a transaction before returning 2xx. A replay of a previously accepted identical result must return 2xx without creating another result. Non-2xx responses keep the item queued. The client retries on launch, foreground activation, and manual sync. A response lost after server commit is safe only if the server implements this rule.
 
-The backend stores immutable route_versions as canonical JSON and results keyed by client session UUID, with a foreign key to the exact route version. Migrations seed the bundled draft. Authentication, accounts, deployed hosting and server statistics remain to implement. Current statistics summarize this device's saved results. See Server/README.md for storage and validation details.
+The backend stores immutable route_versions as canonical JSON and results keyed by client session UUID, with a foreign key to the exact route version. Migrations seed the server-hosted draft. Authentication, accounts, deployed hosting and server statistics remain to implement. Current statistics summarize this device's saved results. See Server/README.md for storage and validation details.
 
 ## Verification
 
@@ -62,15 +62,15 @@ Still requires physical-device GPS, real tile provider/offline airplane-mode, se
 ## Parcours graph extension (Gameplay-1)
 
 The existing route envelope remains compatible. New routes can include an optional
-`parcours` object; see the actual bundled example at
-`Real Pacman/ParcoursData/verney-draft.json`.
+`parcours` object; see the server example at
+`Server/Sources/App/Resources/verney-draft.json`.
 
 - description, boundary (open polygon ring), startJunctionID
 - junctions: stable string id and coordinate
 - paths: stable string id, from/to junction ids, coordinate polyline, optional osmWayID
 - supportedModes: advertised capabilities; Verney version two supports all four modes
 - estimatedMinutes: rough planning estimate, not a measured completion time
-- fieldVerified: map review status; drafts support Explore with the bundled layout
+- fieldVerified: map review status; drafts support the modes supplied by the server
 - sourceURL, sourceDate: data provenance
 
 Pellets now also encode value (1–1000); omitted values decode as 10.
@@ -84,10 +84,10 @@ invalid coordinates, outside-boundary nodes/pellets, and pellets over 2 m off a 
 A valid graph does not establish real-world access. fieldVerified must only be set
 after human review. The client enables only modes advertised by the selected route version.
 
-Published versions with the same ID override the bundled draft in the catalogue.
+The app bundles catalogue names only. Published layouts load from the server; completed explicit downloads allow offline play.
 In-progress sessions still retain their original route snapshots. Download packs
 are matched by route ID and version, and their region includes every path and boundary.
-Station and USMB are catalogue candidates without invented playable geometry.
+Unpublished location placeholders are excluded from the parcours list. Published maps are discovered from the server.
 
 Recommended PostgreSQL additions: route_versions.description/boundary/start_junction_id/
 supported_modes/estimated_minutes/field_verified/source; junctions and paths keyed
@@ -138,3 +138,18 @@ The actual client integration suite passed all 54 tests against the live HTTPS
 server, including account creation, switching and authenticated mode uploads.
 Rebuild the iPhone app to use Player Account from Settings or Statistics; older
 builds cannot upload anonymously after this update.
+
+
+## Map Builder publishing
+
+The desktop builder publishes via `POST /api/v1/admin/routes`, using an existing
+player bearer token. The backend requires that player's UUID in the comma-separated
+`MAP_PUBLISHER_IDS` environment variable (empty disables publishing). The builder
+checks permission and the latest version with `GET /api/v1/admin/routes/:routeID`
+before showing the final upload action. See [server setup](../Server/README.md#publishing-maps-from-map-builder).
+
+The server validates maps independently, stores immutable versions in `route_versions`,
+and exposes the highest version through the existing public catalogue immediately.
+Identical retries succeed without duplicates; overwrites or stale new versions
+return 409. The game discovers new IDs on catalogue refresh. No database credentials
+are placed in the builder. Publishing is separate from exporting a local JSON file.
