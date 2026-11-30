@@ -189,6 +189,9 @@ struct APITests {
     func oldVersionResult() async throws {
         try await withServer { app in
             let old = try await fixture(app, version: 1)
+            // These are versions of the same published map, not separate catalogue entries.
+            let current = try await fixture(app, version: 2)
+            #expect(old.id == current.id)
             let newer = RoutePayload(id: old.id, name: "Updated Verney", version: 3,
                 coordinates: old.coordinates, pellets: old.pellets, mapStyleURL: old.mapStyleURL, parcours: old.parcours)
             try await RouteVersion(route: newer).create(on: app.db)
