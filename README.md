@@ -1,4 +1,4 @@
-# Guide d’installation
+# Real Pacman — Installation et mode d’emploi
 
 ## Prérequis
 
@@ -14,7 +14,6 @@ Clonez le dépôt, puis ouvrez le projet dans Xcode :
 ```sh
 git clone https://github.com/TheRealRyle/Real-PacMan.git
 cd Real-PacMan
-git switch stage-4
 open "Real Pacman.xcodeproj"
 ```
 
@@ -83,3 +82,81 @@ Récupérez les dernières modifications de votre branche, puis relancez
 l’installation avec Cmd-R dans Xcode. Utilisez la même équipe de signature et le
 même identifiant d’application (`coconut-factory.Real-Pacman`) pour conserver la
 progression existante.
+
+
+## Mode d’emploi
+
+### Choisir un parcours et un mode
+
+Depuis l’accueil, ouvrez **Play**, puis **Refresh parcours** pour obtenir les
+cartes du serveur. Choisissez un parcours disponible, puis un mode :
+
+| Mode | Objectif |
+| --- | --- |
+| Explore | Ramasser les pastilles sans limite de temps. |
+| Timed | Terminer avant la fin du compte à rebours. |
+| Ghosts | Éviter les fantômes avec trois vies. |
+| Timed + Ghosts | Jouer avec les fantômes et une limite de temps. |
+
+Les modes proposés dépendent du parcours. La liste affiche uniquement les cartes
+publiées par le serveur et les cartes téléchargées pour jouer hors ligne.
+
+### Marcher ou tester avec une démo
+
+- **Walk** lance une vraie partie. Autorisez la localisation précise, puis
+  déplacez-vous pour ramasser les pastilles à moins de 8 mètres.
+- **Demo** lance une partie d’essai. Utilisez les flèches à l’écran pour vous
+  déplacer sans marcher. Les démos ne comptent pas dans les statistiques et
+  ne débloquent aucun succès.
+
+Utilisez **Pause** pour interrompre la partie et le chronomètre. Selon le mode,
+la partie se termine lorsque toutes les pastilles sont collectées, que le temps
+est écoulé ou qu’il ne reste plus de vie. Une partie réelle arrêtée peut aussi
+être conservée dans l’historique. Consultez les parcours avant de marcher :
+le parcours du Verney est un brouillon dont l’accès et le tracé restent à vérifier
+sur le terrain. Regardez votre environnement pendant vos déplacements.
+
+### Préparer une partie hors ligne
+
+Téléchargez le parcours avec une connexion Internet et attendez
+**Downloaded · Ready offline**. Le téléchargement prépare les données du parcours
+et son fond de carte. Un simple aperçu ne suffit pas. Sans téléchargement,
+l’ouverture d’une carte nécessite le serveur. Le GPS reste nécessaire pour une
+vraie partie hors ligne.
+
+Pour retirer une carte, utilisez **Remove download** sur sa fiche et confirmez.
+Cela retire uniquement le téléchargement de cette version. Les parties
+sauvegardées, résultats et succès restent conservés. Pour un téléchargement en
+cours, utilisez d’abord **Pause download**. La carte pourra être téléchargée à
+nouveau depuis le serveur. Les ressources partagées avec d’autres cartes ne sont
+pas supprimées par MapLibre.
+
+### Consulter et envoyer les résultats
+
+Ouvrez **Statistics** pour consulter les parties enregistrées et **Achievements**
+pour voir les huit succès. Cette progression reste enregistrée sur l’appareil.
+Pour envoyer les résultats au serveur, connectez-vous dans **Player Account** et
+utilisez la synchronisation disponible dans l’application. Si un envoi échoue,
+les résultats restent sauvegardés pour une prochaine tentative. Se connecter
+sur un autre appareil ne restaure pas tout l’historique ni les succès.
+
+### Ajouter une carte avec le Map Builder
+
+Le Map Builder est un projet macOS séparé. Son README explique comment importer
+une zone OpenStreetMap, modifier un JSON, placer des pastilles et exporter une carte.
+Pour la publier, utilisez **Add to Game** avec un compte autorisé par le serveur.
+Dans le jeu, utilisez ensuite **Refresh parcours** pour voir les nouveautés.
+Une nouvelle carte compatible ne demande pas de réinstaller l’application.
+
+## Serveur et déploiement
+
+Le [README du serveur](Server/README.md) décrit le lancement local avec PostgreSQL,
+la configuration, le déploiement Docker sur Render et les droits de publication
+avec `MAP_PUBLISHER_IDS`. Le fichier `render.yaml` décrit le déploiement du projet.
+Le serveur doit être disponible pour charger une carte non téléchargée et pour
+échanger les comptes et les résultats.
+
+## Compte rendu
+
+Le [compte rendu](COMPTE_RENDU.md) présente le projet, son fonctionnement,
+les choix techniques, les problèmes rencontrés et les limites actuelles.

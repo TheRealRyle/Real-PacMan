@@ -32,7 +32,8 @@ shutil.copy2(root / "Tests/ServerIntegrationTests.swift", tests)
 shutil.copy2(root / "Tests/ModeProgressTests.swift", tests)
 shutil.copy2(root / "Tests/CatalogueVersionTests.swift", tests)
 shutil.copy2(root / "Tests/AchievementTests.swift", tests)
-shutil.copy2(root / "Real Pacman/ParcoursData/verney-draft.json", tests)
+shutil.copy2(root / "Server/Sources/App/Resources/verney-draft.json", tests)
+shutil.copy2(root / "Tests/ParcoursFixture.swift", tests)
 (package / "Package.swift").write_text('''// swift-tools-version: 6.0
 import PackageDescription
 let package = Package(name: "ParcoursChecks", platforms: [.macOS(.v14)],

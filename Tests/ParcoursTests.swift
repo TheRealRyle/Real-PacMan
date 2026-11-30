@@ -91,17 +91,16 @@ struct ParcoursTests {
 
     }
 
-    @Test("Server data replaces the bundled draft by stable ID")
+    @Test("A published map appears once without unpublished placeholders")
     func serverOverridesDraft() throws {
         let route = try verney()
         let published = GameRoute(id: route.id, name: "Published Verney", version: 2,
                                   coordinates: route.coordinates, pellets: route.pellets,
                                   mapStyleURL: route.mapStyleURL)
-        let entries = ParcoursCatalogue.entries(saved: [published], prototype: route)
-        #expect(entries.count == 3)
+        let entries = ParcoursCatalogue.entries(saved: [published])
+        #expect(entries.count == 1)
         #expect(entries.filter { $0.id == route.id }.count == 1)
         #expect(entries[0].route == published)
-        #expect(entries[1].route == nil && entries[2].route == nil)
     }
 
 

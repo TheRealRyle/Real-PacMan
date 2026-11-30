@@ -6,16 +6,15 @@ struct RouteLibraryView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(GameSettings.self) private var settings
     @State private var selectedID: UUID?
-    @State private var prototype: GameRoute?
-    @State private var prototypeError: String?
     private var entries: [ParcoursCandidate] {
-        ParcoursCatalogue.entries(saved: game.archive.routes, prototype: prototype)
+        ParcoursCatalogue.entries(saved: game.availableRoutes, listings: game.archive.listings ?? [])
     }
 
     private var ids: [UUID] { entries.map(\.id) }
 
     private var currentIndex: Int {
-        ids.firstIndex(of: selectedID ?? ids[0]) ?? 0
+        guard let first = ids.first else { return 0 }
+        return ids.firstIndex(of: selectedID ?? first) ?? 0
     }
 
     var body: some View {
@@ -43,89 +42,86 @@ struct RouteLibraryView: View {
                     .padding(.horizontal, 20)
                     .arcadeEntrance(delay: 0.03)
 
-                    ScrollView(.horizontal) {
-                        LazyHStack(spacing: 20) {
-                            ForEach(entries) { entry in
-                                LevelCardView(
-                                    title: entry.name,
-                                    number: (ids.firstIndex(of: entry.id) ?? 0) + 1,
-                                    pellets: entry.route?.pellets.count,
-                                    progress: entry.route.map(bestProgress) ?? 0,
-                                    isPreview: entry.route?.parcours?.fieldVerified == false || entry.route == nil,
-                                    color: entry.id == ParcoursCatalogue.verneyID ? .indigo : .blue,
-                                    subtitle: entry.description,
-                                    status: entry.route == nil ? "PLANNED" :
-                                        (entry.route?.parcours?.fieldVerified == false ? "MAP DRAFT" : "SAVED"),
-                                    points: entry.route?.totalPoints,
-                                    distance: entry.route.map { route in
-                                        "\(Int(route.distanceMeters.rounded())) m of paths"
-                                    }, previewRoute: entry.route)
-                                    .scrollTransition(.interactive, axis: .horizontal) { [reduceMotion] content, phase in
-                                        content
-                                            .scaleEffect(reduceMotion ? 1 : (phase.isIdentity ? 1 : 0.97))
-                                    }
-                                    .containerRelativeFrame(.horizontal)
-                                    .id(entry.id)
-                            }
-                        }
-                        .scrollTargetLayout()
-                        .padding(.bottom, 12)
-                    }
-                    .scrollTargetBehavior(.viewAligned)
-                    // Native scrolling preserves flick velocity and supplies progressive
-                    // resistance and spring-back at both boundaries.
-                    .scrollBounceBehavior(.always, axes: .horizontal)
-                    .scrollPosition(id: $selectedID)
-                    .scrollIndicators(.hidden)
-                    .contentMargins(.horizontal, 28, for: .scrollContent)
-                    .scrollClipDisabled()
-                    .arcadeEntrance(delay: 0.12)
-
-                    HStack(spacing: 24) {
-                        ArcadeActionButton(sound: nil) { move(-1) } label: {
-                            Label("Previous level", systemImage: "chevron.left")
-                        }
-                            .labelStyle(.iconOnly)
-                            .disabled(currentIndex == 0)
-                            .opacity(currentIndex == 0 ? 0.4 : 1)
-                        Text("\(currentIndex + 1) / \(ids.count)")
-                            .font(.title3.weight(.black))
-                            .monospacedDigit()
+                    if entries.isEmpty {
+                        ContentUnavailableView("No published parcours", systemImage: "map",
+                            description: Text(game.isLoading ? "Loading maps from the server…" : "Connect to the server and refresh to find published maps. Downloaded maps remain available offline."))
                             .foregroundStyle(.white)
-                            .accessibilityLabel("Level \(currentIndex + 1) of \(ids.count)")
-                        ArcadeActionButton(sound: nil) { move(1) } label: {
-                            Label("Next level", systemImage: "chevron.right")
+                            .padding(.vertical, 24)
+                    } else {
+                        ScrollView(.horizontal) {
+                            // Measure every card, not just the first visible one. Offline cards
+                            // can be taller than server-only cards, especially with larger text.
+                            HStack(alignment: .top, spacing: 20) {
+                                ForEach(entries) { entry in
+                                    LevelCardView(
+                                        title: entry.name,
+                                        number: (ids.firstIndex(of: entry.id) ?? 0) + 1,
+                                        pellets: entry.route?.pellets.count,
+                                        progress: entry.route.map(bestProgress) ?? 0,
+                                        isPreview: entry.route?.parcours?.fieldVerified == false || entry.route == nil,
+                                        color: entry.id == ParcoursCatalogue.verneyID ? .indigo : .blue,
+                                        subtitle: entry.description,
+                                        status: entry.route.map { game.isDownloaded($0) ? "DOWNLOADED" : "ONLINE" } ?? "SERVER REQUIRED",
+                                        points: entry.route?.totalPoints,
+                                        distance: entry.route.map { route in
+                                            "\(Int(route.distanceMeters.rounded())) m of paths"
+                                        }, previewRoute: entry.route)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .scrollTransition(.interactive, axis: .horizontal) { [reduceMotion] content, phase in
+                                            content
+                                                .scaleEffect(reduceMotion ? 1 : (phase.isIdentity ? 1 : 0.97))
+                                        }
+                                        .containerRelativeFrame(.horizontal)
+                                        .id(entry.id)
+                                }
+                            }
+                            .scrollTargetLayout()
+                            .padding(.vertical, 12)
                         }
-                            .labelStyle(.iconOnly)
-                            .disabled(currentIndex == ids.count - 1)
-                            .opacity(currentIndex == ids.count - 1 ? 0.4 : 1)
-                    }
-                    .buttonStyle(ArcadeButtonStyle(color: .cyan))
-                    .arcadeEntrance(delay: 0.22)
+                        .scrollTargetBehavior(.viewAligned)
+                        // Native scrolling preserves flick velocity and supplies progressive
+                        // resistance and spring-back at both boundaries.
+                        .scrollBounceBehavior(.always, axes: .horizontal)
+                        .scrollPosition(id: $selectedID)
+                        .scrollIndicators(.hidden)
+                        .contentMargins(.horizontal, 28, for: .scrollContent)
+                        .scrollClipDisabled()
+                        .arcadeEntrance(delay: 0.12)
 
-                    let entry = entries[currentIndex]
-                    if let route = entry.route {
-                        ArcadeNavigationLink { ParcoursModeView(route: route) } label: {
-                            Label("CHOOSE MODE", systemImage: "play.fill").frame(maxWidth: .infinity)
+                        HStack(spacing: 24) {
+                            ArcadeActionButton(sound: nil) { move(-1) } label: {
+                                Label("Previous level", systemImage: "chevron.left")
+                            }
+                                .labelStyle(.iconOnly)
+                                .disabled(currentIndex == 0)
+                                .opacity(currentIndex == 0 ? 0.4 : 1)
+                            Text("\(currentIndex + 1) / \(ids.count)")
+                                .font(.title3.weight(.black))
+                                .monospacedDigit()
+                                .foregroundStyle(.white)
+                                .accessibilityLabel("Level \(currentIndex + 1) of \(ids.count)")
+                            ArcadeActionButton(sound: nil) { move(1) } label: {
+                                Label("Next level", systemImage: "chevron.right")
+                            }
+                                .labelStyle(.iconOnly)
+                                .disabled(currentIndex == ids.count - 1)
+                                .opacity(currentIndex == ids.count - 1 ? 0.4 : 1)
+                        }
+                        .buttonStyle(ArcadeButtonStyle(color: .cyan))
+                        .arcadeEntrance(delay: 0.22)
+
+                        let entry = entries[currentIndex]
+                        ArcadeNavigationLink { RouteAccessView(id: entry.id, name: entry.name) } label: {
+                            Label("LOAD MAP", systemImage: "play.fill").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(ArcadeButtonStyle(color: .green))
                         .padding(.horizontal, 28)
-                        Text(route.parcours?.fieldVerified == false
-                             ? "Map draft · paths awaiting on-foot review"
-                             : "Download this parcours above for offline play")
+                        Text("Connect to the server to play, or download a map for offline play.")
                             .font(.caption).foregroundStyle(.white.opacity(0.8))
                             .multilineTextAlignment(.center).padding(.horizontal, 28)
-                    } else {
-                        ArcadeNavigationLink { ParcoursLocationView(candidate: entry) } label: {
-                            Label("VIEW LOCATION", systemImage: "map").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(ArcadeButtonStyle(color: .cyan))
-                        .padding(.horizontal, 28)
+
                     }
 
-                    if let prototypeError {
-                        Text(prototypeError).font(.caption).foregroundStyle(.yellow).padding(.horizontal, 28)
-                    }
                     ArcadeActionButton {
                         Task { await game.fetchRoutes(server: settings.serverURL) }
                     } label: {
@@ -139,8 +135,8 @@ struct RouteLibraryView: View {
                             .font(.caption).foregroundStyle(.white.opacity(0.8)).padding(.horizontal, 28)
                     }
 
-                    if game.archive.activeSession != nil {
-                        ArcadeNavigationLink { GameplayView().toolbar(.visible, for: .navigationBar) } label: { Text("RESUME WALK") }
+                    if let session = game.archive.activeSession {
+                        ArcadeNavigationLink { RouteAccessView(id: session.route.id, name: session.route.name, resumeVersion: session.route.version).toolbar(.visible, for: .navigationBar) } label: { Text("RESUME WALK") }
                             .buttonStyle(ArcadeButtonStyle())
                     }
                 }
@@ -151,11 +147,10 @@ struct RouteLibraryView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
-            if prototype == nil {
-                do { prototype = try ParcoursCatalogue.loadVerney() }
-                catch { prototypeError = "The bundled map draft could not be loaded." }
-            }
             if selectedID == nil { selectedID = ids.first }
+        }
+        .task {
+            if !settings.serverURL.isEmpty { await game.fetchRoutes(server: settings.serverURL) }
         }
         .onChange(of: ids) { selectedID = ids.first }
         .onChange(of: selectedID) { old, new in
@@ -166,6 +161,7 @@ struct RouteLibraryView: View {
     }
 
     private func move(_ offset: Int) {
+        guard !ids.isEmpty else { return }
         let index = min(max(currentIndex + offset, 0), ids.count - 1)
         withAnimation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0)) { selectedID = ids[index] }
     }

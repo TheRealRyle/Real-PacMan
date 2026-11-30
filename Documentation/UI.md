@@ -157,3 +157,19 @@ Settings and Statistics link to the arcade-styled Player Account screen for
 registration, sign-in, sign-out and explicit guest-result assignment. Password
 errors appear inline with a red field and reduced-motion-aware shake. Offline
 play stays available; signing in binds newly recorded runs to that player.
+
+### Stage 4 quality of life
+
+The main menu uses the app icon artwork instead of the walking symbol. Remaining
+pellets gently pulse on the street map and on the saved gameplay map. The pulse
+respects Reduce Motion and stops when the app becomes inactive; static route
+preview cards remain still. Collected pellets disappear as before.
+
+### Server-backed map access
+
+Map names remain visible without a connection. Opening a map (including a saved
+walk) requires a fresh server response unless both its route data and completed
+offline street-map pack were explicitly downloaded. Browsing and refreshing do
+not save playable layouts. Download completion saves the matching route version.
+The app no longer bundles the Verney layout. Previous automatic route caches
+are cleared on migration; scores and saved walk progress are preserved.

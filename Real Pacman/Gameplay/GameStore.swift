@@ -7,6 +7,8 @@ import CoreLocation
 final class GameStore {
     let account: PlayerAccount
     private(set) var archive = GameArchive()
+    private(set) var remoteRoutes: [GameRoute] = []
+    var availableRoutes: [GameRoute] { archive.routes + remoteRoutes.filter { remote in !archive.routes.contains { $0.id == remote.id } } }
     var message: String?
     private(set) var isLoading = false
     private(set) var isSyncing = false
@@ -16,16 +18,25 @@ final class GameStore {
     private var lastAcceptedAt: Date?
     private var lastAcceptedCoordinate: RouteCoordinate?
     private var previousLocation: CLLocation?
+    private let routeSession: URLSession
     private let fileURL: URL
     private var canSave = true
 
-    init(fileURL: URL? = nil) {
+    init(fileURL: URL? = nil, routeSession: URLSession = URLSession(configuration: .ephemeral)) {
+        self.routeSession = routeSession
         self.account = PlayerAccount(persistsSession: fileURL == nil)
         self.fileURL = fileURL ?? URL.applicationSupportDirectory
             .appending(path: "RealPacman/progress.json")
         do {
             if FileManager.default.fileExists(atPath: self.fileURL.path) {
                 archive = try JSONDecoder().decode(GameArchive.self, from: Data(contentsOf: self.fileURL))
+                // Older versions saved every fetched map; these are not explicit downloads.
+                if archive.downloadedRouteKeys == nil {
+                    archive.listings = archive.routes.map(RouteListing.init)
+                    archive.routes = []
+                    archive.downloadedRouteKeys = []
+                    save()
+                }
             }
         } catch {
             canSave = false
@@ -134,20 +145,67 @@ final class GameStore {
         save()
     }
 
+    func isDownloaded(_ route: GameRoute) -> Bool {
+        archive.downloadedRouteKeys?.contains("\(route.id):\(route.version)") == true
+            && archive.routes.contains { $0.id == route.id && $0.version == route.version }
+    }
+
+    /// Called only after the versioned offline street-map pack is complete.
+    func saveDownloadedRoute(_ route: GameRoute) {
+        archive.routes.removeAll { $0.id == route.id && $0.version == route.version }
+        archive.routes.append(route)
+        if archive.downloadedRouteKeys == nil { archive.downloadedRouteKeys = [] }
+        archive.downloadedRouteKeys?.insert("\(route.id):\(route.version)")
+        save()
+    }
+
+    /// Forget only this offline version; history and an ongoing walk keep their snapshots.
+    func removeDownloadedRoute(_ route: GameRoute) {
+        archive.routes.removeAll { $0.id == route.id && $0.version == route.version }
+        archive.downloadedRouteKeys?.remove("\(route.id):\(route.version)")
+        // Keep the catalogue name so the map can still be opened from the server.
+        if !(archive.listings ?? []).contains(where: { $0.id == route.id }) {
+            if archive.listings == nil { archive.listings = [] }
+            archive.listings?.append(RouteListing(route))
+        }
+        save()
+    }
+
+    private func requestRoutes(server: String) async throws -> [GameRoute] {
+        let url = try endpoint(server, path: "routes")
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.timeoutInterval = 20
+        let (data, response) = try await routeSession.data(for: request)
+        try check(response)
+        let routes = try JSONDecoder().decode([GameRoute].self, from: data)
+        guard Set(routes.map(\.id)).count == routes.count else { throw URLError(.cannotParseResponse) }
+        try routes.forEach { try $0.validate() }
+        remoteRoutes = routes
+        archive.listings = routes.map(RouteListing.init)
+        save()
+        return routes
+    }
+
+    /// Each new entry into a non-downloaded map requires a successful server response.
+    func loadRoute(id: UUID, version: Int? = nil, server: String, allowDownload: Bool = true) async throws -> GameRoute {
+        if allowDownload, let downloaded = archive.routes.filter({ $0.id == id && (version == nil || $0.version == version) })
+            .max(by: { $0.version < $1.version }), isDownloaded(downloaded) { return downloaded }
+        let routes = try await requestRoutes(server: server)
+        guard let route = routes.first(where: { $0.id == id && (version == nil || $0.version == version) }) else {
+            throw URLError(.resourceUnavailable)
+        }
+        return route
+    }
+
     func fetchRoutes(server: String) async {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
-        do {
-            let url = try endpoint(server, path: "routes")
-            let (data, response) = try await URLSession.shared.data(from: url)
-            try check(response)
-            let routes = try JSONDecoder().decode([GameRoute].self, from: data)
-            guard Set(routes.map(\.id)).count == routes.count else { throw URLError(.cannotParseResponse) }
-            try routes.forEach { try $0.validate() }
-            archive.routes = routes
-            save()
-        } catch { message = "Routes unavailable. Saved routes remain playable. \(error.localizedDescription)" }
+        do { _ = try await requestRoutes(server: server) }
+        catch {
+            remoteRoutes = []
+            message = "Server unavailable. Only downloaded maps can be played offline. \(error.localizedDescription)"
+        }
     }
 
     // Upload only results owned by the signed-in player on this server. Guests must claim walks first.

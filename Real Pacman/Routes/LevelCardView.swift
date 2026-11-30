@@ -81,7 +81,7 @@ struct LevelCardView: View {
                         .id("\(previewRoute.id):\(previewRoute.version)")
                 }
             } else {
-                Label("LAYOUT COMING SOON", systemImage: "map")
+                Label("CONNECT TO LOAD MAP", systemImage: "map")
                     .font(.caption.weight(.heavy)).foregroundStyle(.yellow)
             }
         }

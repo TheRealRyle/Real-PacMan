@@ -40,8 +40,13 @@ struct RouteDetailView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 20))
                     }
                     ArcadeNavigationLink {
-                        GameplayView(startingRoute: game.archive.activeSession == nil ? route : nil, startingMode: mode)
-                            .toolbar(.visible, for: .navigationBar)
+                        if let session = game.archive.activeSession {
+                            RouteAccessView(id: session.route.id, name: session.route.name, resumeVersion: session.route.version)
+                                .toolbar(.visible, for: .navigationBar)
+                        } else {
+                            GameplayView(startingRoute: route, startingMode: mode)
+                                .toolbar(.visible, for: .navigationBar)
+                        }
                     } label: {
                         Label(game.archive.activeSession == nil ? "START WALK" : "RESUME SAVED WALK",
                               systemImage: "play.fill").frame(maxWidth: .infinity)

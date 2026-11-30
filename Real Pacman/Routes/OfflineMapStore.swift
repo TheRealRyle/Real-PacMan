@@ -8,13 +8,14 @@ final class OfflineMapStore {
     private(set) var status = "Checking offline download…"
     private(set) var isChecking = true
     private(set) var isDownloading = false
+    private(set) var isRemoving = false
     private(set) var isDownloaded = false
     private(set) var canResume = false
     private(set) var progress: Double?
     private var pack: MLNOfflinePack?
 
     func refreshStatus(for route: GameRoute) async {
-        guard !isDownloading else { return }
+        guard !isDownloading, !isRemoving else { return }
         isChecking = true
         isDownloaded = false
         canResume = false
@@ -50,8 +51,42 @@ final class OfflineMapStore {
         throw URLError(.timedOut)
     }
 
+    /// Remove only this route version. MapLibre keeps resources shared by other downloads.
+    func removeDownload(for route: GameRoute) async throws {
+        guard !isDownloading, !isChecking, !isRemoving else { throw URLError(.cannotRemoveFile) }
+        isRemoving = true
+        status = "Removing offline download…"
+        defer { isRemoving = false }
+        do {
+            try await waitForPacks()
+            try Task.checkCancellation()
+            let context = Data("\(route.id.uuidString):\(route.version)".utf8)
+            let matches = MLNOfflineStorage.shared.packs?.filter { $0.context == context } ?? []
+            // removePack invalidates its object immediately; do not retain or reuse it.
+            pack = nil
+            for existing in matches {
+                existing.suspend()
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                    MLNOfflineStorage.shared.removePack(existing) { error in
+                        if let error { continuation.resume(throwing: error) }
+                        else { continuation.resume(returning: ()) }
+                    }
+                }
+            }
+            isDownloaded = false
+            canResume = false
+            progress = nil
+            status = "Download removed. Connect to the server to load this map."
+        } catch {
+            // A failed removal also invalidates the SDK pointer. Reload before any retry.
+            MLNOfflineStorage.shared.reloadPacks()
+            status = "Could not remove the download. Please try again."
+            throw error
+        }
+    }
+
     func download(_ route: GameRoute) async {
-        guard !isDownloading, !isChecking else { return }
+        guard !isDownloading, !isChecking, !isRemoving else { return }
         isDownloading = true
         isDownloaded = false
         progress = nil

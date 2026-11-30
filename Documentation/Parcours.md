@@ -12,14 +12,13 @@ Play → choose/download parcours → choose mode → inspect → start for publ
 routes. The selection card offers Download Parcours, progress, Pause/Resume and a
 Downloaded · Ready Offline badge. Status comes from MapLibre's persistent pack
 for that route ID and version, so an older pack does not mark an updated parcours
-as downloaded. The bundled layout alone does not mark the street map downloaded.
+as downloaded. Browsing a server layout does not mark the map downloaded. Only server-published maps and saved downloads appear; playing requires the server or a completed explicit download.
 Explore, Timed, Ghosts and Timed + ghosts are selectable on the version-two
 Verney draft, in both walking and GPS-free practice sessions.
 
-The three planned locations appear in the existing bouncy carousel:
-- Parc du Verney, Chambéry: a bundled, inspectable map draft.
-- Chambéry Station: named location; layout not yet prepared.
-- USMB, Le Bourget-du-Lac: named location; layout not yet prepared.
+The carousel shows published server entries and saved downloads only. Planned
+locations are not bundled as placeholder cards. An empty catalogue displays a
+message and keeps Refresh available instead of presenting an unavailable map.
 
 Choose **DEMO · ARROW CONTROLS** on the mode screen to practice without GPS.
 The player begins at the proposed start, with four cardinal-direction buttons.
@@ -69,7 +68,7 @@ These are mapped paths, not verified current pedestrian access. Gates, obstacles
 temporary closures, accessibility, start suitability and GPS/pellet spacing have
 not been checked on foot. fieldVerified is deliberately false.
 
-Regenerate the bundled prototype:
+Regenerate the server prototype:
 python3 Scripts/import_verney_parcours.py Documentation/Geodata/verney-boundary.osm Documentation/Geodata/verney-paths.osm
 
 ## Architecture
@@ -79,15 +78,14 @@ the versioned graph. Junction IDs establish connectivity; path polylines retain
 the true geometry. coordinates remains a legacy fallback. Pellet values default
 to 10 when reading older payloads. Existing progress and queued results stay readable.
 
-The bundled catalogue is a development seed, not a substitute for the server.
-Server definitions with the same stable IDs take precedence. Field review is a
+The app catalogue contains names only. Server definitions provide the playable layouts; only completed explicit downloads retain those layouts for offline play. Field review is a
 map review status. Review all payloads server-side too.
 
 MapLibre renders individual graph edges and sizes offline map regions around
 all geometry. Offline storage startup is awaited before deciding a pack is absent,
 avoiding duplicate packs after relaunch. An unfinished pack can be resumed.
 
-The bundled draft carries an OpenFreeMap Liberty style URL, used by the gameplay
+The server draft carries an OpenFreeMap Liberty style URL, used by the gameplay
 street map; it is not fetched by the catalogue preview. MapLibre requests identify
 the app with a versioned User-Agent and use at most four connections per host.
 The map retains its built-in provider/data attribution. Walking downloads use a
@@ -121,13 +119,13 @@ disables animated camera changes. A draft label remains visible during online pl
 ## Verification
 
 python3 Scripts/test_parcours.py runs Swift Testing on the actual core app sources
-inside a temporary Swift package. Tests cover the real bundled graph, invalid
+inside a temporary Swift package. Tests cover the real server graph, invalid
 references/disconnection/outside pellets/invalid values, old JSON and saved-session
 compatibility, server override, draft Explore collection and versioned scoring.
 The Xcode app is separately built against the iOS Simulator SDK.
 
 Demo checks also cover five-metre cardinal movement, repeat collection prevention,
-pause/resume, completion/restart, the bundled starting point, and preserving the
+pause/resume, completion/restart, the server-defined starting point, and preserving the
 real walk file and result queue. The simulator build includes the demo entry,
 street-map player marker, direction pad and completed-demo state.
 
@@ -149,4 +147,16 @@ Timed runs use the parcours estimated duration (at least one minute) as an activ
 
 All-pellet collection, timeout, losing the final life, or manually stopping lead to the score screen with the appropriate outcome. Pausing, leaving gameplay and backgrounding stop the clock and ghosts. Active elapsed time, lives and ghost state are saved with real sessions; practice remains local and separate from Statistics.
 
-Version two advertises all four modes. Older cached catalogue entries cannot replace a newer bundled version; active sessions retain their original snapshots. The server migration keeps version one for existing saved results and adds version two without rewriting it. New result payloads carry optional rules metadata; old Explore results without that field remain supported.
+Version two advertises all four modes. Catalogue browsing never creates an offline download; active sessions retain their original progress snapshots and require server access to resume unless the exact map version was downloaded. The server migration keeps version one for existing saved results and adds version two without rewriting it. New result payloads carry optional rules metadata; old Explore results without that field remain supported.
+
+
+## Removing an offline download
+
+The card's **Remove download** action removes that ID/version's MapLibre pack,
+then its saved route and downloaded marker after the SDK confirms success. Paused
+partial packs can also be removed. Active downloads must be paused first. Other
+versions, saved walks, results and achievement history are preserved. The catalogue
+name stays available, but reopening without another explicit download requires
+the server. Tiles shared with remaining packs are retained by MapLibre; unshared
+resources become eligible for reclamation rather than guaranteeing immediate
+reduction of the SDK's general cache.
