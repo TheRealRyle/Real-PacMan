@@ -1,0 +1,68 @@
+name: Backend PostgreSQL and container
+on:
+  pull_request:
+    paths: ['Server/**', 'Scripts/verify_backend.py', 'render.yaml', '.github/workflows/backend.yml']
+  push:
+    paths: ['Server/**', 'Scripts/verify_backend.py', 'render.yaml', '.github/workflows/backend.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    container: swift:6.3-noble
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: realpacman
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: realpacman_test
+        options: >-
+          --health-cmd "pg_isready -U realpacman -d realpacman_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      POSTGRES_TEST_URL: postgres://realpacman:ci-only-password@postgres:5432/realpacman_test?tlsmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path Server
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production image
+        run: docker build -t realpacman-api Server
+      - name: Verify image, migrations, HTTP contract and restart persistence
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker network create realpacman-ci
+          docker run -d --name postgres --network realpacman-ci \
+            -e POSTGRES_USER=realpacman -e POSTGRES_PASSWORD=ci-only-password \
+            -e POSTGRES_DB=realpacman_test postgres:17-alpine
+          for attempt in {1..30}; do
+            if docker exec postgres pg_isready -U realpacman -d realpacman_test; then break; fi
+            sleep 2
+          done
+          export DATABASE_URL='postgres://realpacman:ci-only-password@postgres:5432/realpacman_test'
+          export DATABASE_TLS_MODE=disable
+          docker run --rm --network realpacman-ci -e DATABASE_URL -e DATABASE_TLS_MODE \
+            realpacman-api migrate --yes --env production
+          docker run -d --name api --network realpacman-ci -p 127.0.0.1:8080:8080 \
+            -e DATABASE_URL -e DATABASE_TLS_MODE realpacman-api
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:8080/health; then break; fi
+            sleep 2
+          done
+          python3 Scripts/verify_backend.py http://127.0.0.1:8080 --state /tmp/backend-check.json
+          docker restart api
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:8080/health; then break; fi
+            sleep 2
+          done
+          python3 Scripts/verify_backend.py http://127.0.0.1:8080 --state /tmp/backend-check.json
+      - name: Container logs
+        if: failure()
+        run: |
+          docker logs api || true
+          docker logs postgres || true
